@@ -1,0 +1,62 @@
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  FLUX_VERSION: 2.10.1
+  KUBECONFORM_VERSION: 0.8.0
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dir:
+          - terraform/hello
+          - terraform/gcs-bucket
+          - terraform/modules/gcs-bucket
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.17.3
+      - name: Format
+        run: terraform fmt -check -recursive -diff
+        working-directory: ${{ matrix.dir }}
+      - name: Init
+        run: terraform init -backend=false -input=false
+        working-directory: ${{ matrix.dir }}
+      - name: Validate
+        run: terraform validate
+        working-directory: ${{ matrix.dir }}
+
+  kubeconform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install kubeconform
+        run: |
+          curl -sSLO "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          curl -sSLO "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/CHECKSUMS"
+          grep ' kubeconform-linux-amd64.tar.gz$' CHECKSUMS | sha256sum -c
+          tar -xzf kubeconform-linux-amd64.tar.gz kubeconform
+      - name: Download Flux CRD schemas
+        run: |
+          mkdir -p /tmp/flux-crd-schemas
+          curl -sSL "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/crd-schemas.tar.gz" | tar -xz -C /tmp/flux-crd-schemas
+      - name: Validate manifests
+        run: |
+          ./kubeconform -strict -summary \
+            -skip CustomResourceDefinition \
+            -ignore-filename-pattern 'kustomization\.yaml$' \
+            -schema-location default \
+            -schema-location '/tmp/flux-crd-schemas/{{.ResourceKind}}{{.KindSuffix}}.json' \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            gke-cluster
