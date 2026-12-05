@@ -1,0 +1,18 @@
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: gcs-bucket
+  namespace: flux-system
+spec:
+  suspend: true
+  interval: 10m
+  path: ./terraform/gcs-bucket
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  vars:
+    - name: project
+      value: my-gcp-project
+  writeOutputsToSecret:
+    name: gcs-bucket-output

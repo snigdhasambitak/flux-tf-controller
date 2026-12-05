@@ -1,15 +1,15 @@
-apiVersion: infra.contrib.fluxcd.io/v1alpha1
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
 kind: Terraform
 metadata:
-  name: gcs-bucket
+  name: hello
   namespace: flux-system
 spec:
-  approvePlan: "auto"
+  approvePlan: auto
   interval: 1m
-  path: ./
+  path: ./terraform/hello
   sourceRef:
     kind: GitRepository
-    name: gcs-bucket
+    name: flux-system
     namespace: flux-system
   writeOutputsToSecret:
-    name: gcs-bucket-output
+    name: hello-output
